@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.numeraire</groupId>
+    <artifactId>numeraire-parent</artifactId>
+    <version>1.0.0</version>
+    <relativePath>../../pom.xml</relativePath>
+  </parent>
+  <artifactId>numeraire-lending</artifactId>
+  <name>numeraire-lending</name>
+  <description>Lending: Price and SAC amortisation, effective rates, IOF and the CET.</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.numeraire</groupId>
+      <artifactId>numeraire-common</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.numeraire</groupId>
+      <artifactId>numeraire-ledger</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.numeraire</groupId>
+      <artifactId>numeraire-regulatory</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+</project>
