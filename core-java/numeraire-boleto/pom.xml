@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.numeraire</groupId>
+    <artifactId>numeraire-parent</artifactId>
+    <version>1.0.0</version>
+    <relativePath>../../pom.xml</relativePath>
+  </parent>
+  <artifactId>numeraire-boleto</artifactId>
+  <name>numeraire-boleto</name>
+  <description>Boleto: the 44-digit barcode, the linha digitavel, and the due-date factor.</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.numeraire</groupId>
+      <artifactId>numeraire-common</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.numeraire</groupId>
+      <artifactId>numeraire-ledger</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+</project>
