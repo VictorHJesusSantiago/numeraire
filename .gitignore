@@ -1,0 +1,22 @@
+# Java
+target/
+*.class
+*.jar
+
+# Node
+node_modules/
+*.tsbuildinfo
+npm-debug.log*
+
+# Generated artefacts of the demos: statements, reports, exported files. Regenerated on demand,
+# and some carry synthetic personal data that has no business in a repository.
+out/
+*.pdf
+*.csv
+*.ofx
+
+# Editors
+.vscode/
+.idea/
+*.iml
+.DS_Store

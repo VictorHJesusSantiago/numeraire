@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.numeraire</groupId>
+  <artifactId>numeraire-parent</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+
+  <name>numeraire</name>
+  <description>A core banking platform: double-entry ledger, Brazilian and international payment rails, cards, lending, compliance and regulatory reporting.</description>
+
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <junit.version>5.12.2</junit.version>
+  </properties>
+
+  <modules>
+    <module>core-java/numeraire-common</module>
+    <module>core-java/numeraire-ledger</module>
+    <module>core-java/numeraire-accounts</module>
+    <module>core-java/numeraire-pix</module>
+    <module>core-java/numeraire-boleto</module>
+    <module>core-java/numeraire-cards</module>
+    <module>core-java/numeraire-lending</module>
+    <module>core-java/numeraire-fx</module>
+    <module>core-java/numeraire-swift</module>
+    <module>core-java/numeraire-iso20022</module>
+    <module>core-java/numeraire-compliance</module>
+    <module>core-java/numeraire-regulatory</module>
+    <module>core-java/numeraire-sepa</module>
+    <module>core-java/numeraire-ach</module>
+    <module>core-java/numeraire-spb</module>
+    <module>core-java/numeraire-treasury</module>
+    <module>core-java/numeraire-app</module>
+  </modules>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>3.5.3</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>3.4.1</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+
+</project>
