@@ -1,0 +1,14 @@
+{
+  "name": "numeraire-services",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The service layer: a shared kernel, a small HTTP router, statements and webhooks.",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "test": "node --test \"packages/*/tests/*.test.ts\" \"services/*/tests/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  }
+}
