@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>numeraire — internet banking</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: #16181d;
+    --muted: #616a76;
+    --line: #dfe3e8;
+    --ground: #f6f7f9;
+    --panel: #ffffff;
+    --accent: #0b5c4a;
+    --debit: #a3282b;
+    --credit: #0b5c4a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e8eaee; --muted: #99a2ae; --line: #2a2f38;
+      --ground: #14171c; --panel: #1b1f26;
+      --accent: #4fb99a; --debit: #e0787a; --credit: #4fb99a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 1rem; margin-bottom: 1.75rem; }
+  h1 { font-size: 1.05rem; margin: 0; letter-spacing: .12em; text-transform: uppercase; }
+  h1 span { color: var(--muted); letter-spacing: 0; text-transform: none; font-weight: 400; }
+  h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .1em;
+       color: var(--muted); margin: 0 0 .75rem; }
+  .grid { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+  @media (min-width: 52rem) { .grid { grid-template-columns: 1.1fr 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+           border-radius: 10px; padding: 1.25rem; }
+  .balance { font-size: 2rem; font-variant-numeric: tabular-nums; margin: 0; }
+  .available { color: var(--muted); font-size: .85rem; margin: .35rem 0 0;
+               font-variant-numeric: tabular-nums; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin: .9rem 0 .3rem; }
+  input {
+    width: 100%; padding: .6rem .7rem; font: inherit; font-variant-numeric: tabular-nums;
+    background: var(--ground); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 7px;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input#amount { font-size: 1.5rem; text-align: right; }
+  button {
+    margin-top: 1rem; width: 100%; padding: .65rem; font: inherit; font-weight: 600;
+    color: #fff; background: var(--accent); border: 0; border-radius: 7px; cursor: pointer;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .note { font-size: .8rem; color: var(--muted); margin: .5rem 0 0; min-height: 1.4em; }
+  .note.bad { color: var(--debit); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+       color: var(--muted); font-weight: 500; padding-bottom: .5rem; }
+  td { padding: .45rem 0; border-top: 1px solid var(--line); font-size: .9rem; }
+  td.amount { text-align: right; }
+  td.amount.d { color: var(--debit); }
+  td.amount.c { color: var(--credit); }
+  td.running { text-align: right; color: var(--muted); }
+  footer { margin-top: 2rem; font-size: .78rem; color: var(--muted); }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .85em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>numeraire <span>— Ana Ribeiro · ag 0001 · c/c 12345678-9</span></h1>
+  </header>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Saldo</h2>
+      <p class="balance" id="balance">R$ 0,00</p>
+      <p class="available" id="available"></p>
+
+      <h2 style="margin-top:1.75rem">Enviar Pix</h2>
+      <label for="key">Chave</label>
+      <input id="key" placeholder="CPF, e-mail, telefone ou chave aleatória" autocomplete="off">
+      <p class="note" id="key-note"></p>
+
+      <label for="amount">Valor</label>
+      <input id="amount" inputmode="numeric" autocomplete="off">
+      <p class="note" id="amount-note"></p>
+
+      <button id="send" disabled>Enviar</button>
+    </section>
+
+    <section class="panel">
+      <h2>Extrato</h2>
+      <table>
+        <thead>
+          <tr><th>Data</th><th>Descrição</th><th style="text-align:right">Valor</th>
+              <th style="text-align:right">Saldo</th></tr>
+        </thead>
+        <tbody id="statement"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <footer>
+    Sem framework e sem build: <code>&lt;script type="module"&gt;</code> e os arquivos de
+    <code>src/</code>. Os valores atravessam a fronteira como unidades menores em texto, nunca
+    como número JSON — <code>0.1</code> em JSON já chega como 0,1000000000000000055.
+  </footer>
+</main>
+
+<script type="module">
+import { attachMoneyInput, isWithin, render, isEmpty } from "./src/money-input.js";
+import { classifyKey, describeKey } from "./src/pix-key.js";
+import { renderStatement } from "./src/statement.js";
+
+// Everything below runs against data held here. There is no server: the point of this page is the
+// behaviour of the field and the statement, and a fetch to nowhere would only obscure it.
+const LEDGER_BALANCE = 246150n;   // centavos
+const HELD = 0n;
+const OVERDRAFT = 50000n;
+const AVAILABLE = LEDGER_BALANCE - HELD + OVERDRAFT;
+
+const MOVEMENTS = [
+  { date: "2026-03-01", description: "Salário", side: "C", minorUnits: 480000n },
+  { date: "2026-03-03", description: "Aluguel", side: "D", minorUnits: 210000n },
+  { date: "2026-03-07", description: "Supermercado Aurora", side: "D", minorUnits: 23450n },
+  { date: "2026-03-10", description: "Pix — Padaria Aurora", side: "D", minorUnits: 3850n },
+];
+
+const balanceEl = document.getElementById("balance");
+const availableEl = document.getElementById("available");
+const keyEl = document.getElementById("key");
+const keyNote = document.getElementById("key-note");
+const amountNote = document.getElementById("amount-note");
+const sendButton = document.getElementById("send");
+
+balanceEl.textContent = format(LEDGER_BALANCE);
+availableEl.textContent =
+  `Disponível ${format(AVAILABLE)} · limite ${format(OVERDRAFT)}`;
+
+document.getElementById("statement").innerHTML =
+  renderStatement(MOVEMENTS, LEDGER_BALANCE);
+
+const field = attachMoneyInput(document.getElementById("amount"), {
+  onChange: (state) => {
+    if (isEmpty(state)) {
+      amountNote.textContent = "";
+      amountNote.classList.remove("bad");
+    } else if (!isWithin(state, AVAILABLE)) {
+      // The distinction the whole platform is built around: the money exists, and it is not
+      // available. Saying "saldo insuficiente" here when the balance covers it is what makes
+      // customers distrust the screen.
+      amountNote.textContent =
+        HELD > 0n
+          ? `Acima do disponível — ${format(AVAILABLE)}, com ${format(HELD)} bloqueado`
+          : `Acima do disponível — ${format(AVAILABLE)}`;
+      amountNote.classList.add("bad");
+    } else {
+      amountNote.textContent = `Restarão ${format(AVAILABLE - state.minorUnits)}`;
+      amountNote.classList.remove("bad");
+    }
+    refresh();
+  },
+});
+
+keyEl.addEventListener("input", () => {
+  const kind = classifyKey(keyEl.value);
+  keyNote.textContent = keyEl.value.trim() === "" ? "" : describeKey(kind, keyEl.value);
+  keyNote.classList.toggle("bad", kind === "unknown" && keyEl.value.trim() !== "");
+  refresh();
+});
+
+function refresh() {
+  const state = field.getState();
+  const keyOk = classifyKey(keyEl.value) !== "unknown";
+  sendButton.disabled = isEmpty(state) || !isWithin(state, AVAILABLE) || !keyOk;
+}
+
+sendButton.addEventListener("click", () => {
+  const state = field.getState();
+  // The wire value is a string of minor units. This is where a JSON number would quietly ruin a
+  // large amount, and the failure would depend on how large.
+  const body = JSON.stringify({
+    key: keyEl.value.trim(),
+    amount: { minorUnits: state.minorUnits.toString(), currency: "BRL" },
+  });
+  amountNote.textContent = `Enviaria: ${body}`;
+  amountNote.classList.remove("bad");
+});
+
+function format(minorUnits) {
+  return render({ minorUnits, digits: 2, symbol: "R$ " });
+}
+</script>
+</body>
+</html>

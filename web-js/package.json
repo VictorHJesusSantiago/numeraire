@@ -1,0 +1,10 @@
+{
+  "name": "numeraire-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The browser layer: internet banking, in plain JavaScript with no framework.",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\""
+  }
+}

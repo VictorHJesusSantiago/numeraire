@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>numeraire — console de operações</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: #16181d; --muted: #616a76; --line: #dfe3e8;
+    --ground: #f6f7f9; --panel: #ffffff;
+    --accent: #0b5c4a; --warn: #8a5a00; --bad: #a3282b; --good: #0b5c4a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e8eaee; --muted: #99a2ae; --line: #2a2f38;
+      --ground: #14171c; --panel: #1b1f26;
+      --accent: #4fb99a; --warn: #d5a44c; --bad: #e0787a; --good: #4fb99a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+  h1 { font-size: 1rem; margin: 0; letter-spacing: .12em; text-transform: uppercase; }
+  h1 span { color: var(--muted); letter-spacing: 0; text-transform: none; font-weight: 400; }
+  h2 { font-size: .74rem; text-transform: uppercase; letter-spacing: .1em;
+       color: var(--muted); margin: 1.75rem 0 .6rem; }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+           border-radius: 10px; padding: 1rem 1.15rem; margin-bottom: .75rem; }
+  .row { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
+  .what { font-weight: 600; }
+  .meta { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+  .amount { font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+  .tag { display: inline-block; font-size: .68rem; letter-spacing: .06em;
+         text-transform: uppercase; padding: .12rem .45rem; border-radius: 4px;
+         border: 1px solid currentColor; }
+  .tag.pending { color: var(--warn); }
+  .tag.approved { color: var(--good); }
+  .tag.rejected { color: var(--bad); }
+  .tag.executed { color: var(--muted); }
+  .why { margin-top: .5rem; font-size: .84rem; color: var(--muted); }
+  .why.blocked { color: var(--bad); }
+  .actions { margin-top: .8rem; display: flex; gap: .5rem; }
+  button {
+    font: inherit; padding: .35rem .8rem; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--ground); color: var(--ink);
+  }
+  button.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  label { font-size: .82rem; color: var(--muted); margin-right: .5rem; }
+  select { font: inherit; padding: .3rem; background: var(--ground); color: var(--ink);
+           border: 1px solid var(--line); border-radius: 6px; }
+  footer { margin-top: 2rem; font-size: .78rem; color: var(--muted); }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>numeraire <span>— console de operações</span></h1>
+  </header>
+
+  <div class="panel">
+    <label for="who">Operando como</label>
+    <select id="who">
+      <option value="ana">Ana (analista)</option>
+      <option value="beatriz">Beatriz (supervisora)</option>
+      <option value="carlos">Carlos (supervisor)</option>
+    </select>
+  </div>
+
+  <h2>Fila de aprovação</h2>
+  <div id="queue"></div>
+
+  <footer>
+    Aprovação por quatro olhos: quem propõe não aprova, acima de R$ 100.000,00 são dois
+    aprovadores, e alterar a proposta invalida as aprovações que ela já tinha — a assinatura é
+    sobre <code>fingerprint</code>, não sobre a pessoa.
+  </footer>
+</main>
+
+<script type="module">
+import {
+  approvalsRequired, approve, canExecute, execute, propose, reject, validApprovals,
+} from "./src/approval.js";
+import { render as renderMoney } from "./src/money-input.js";
+import { escapeHtml } from "./src/statement.js";
+
+const NOW = Math.floor(Date.now() / 1000);
+
+let proposals = [
+  propose({
+    id: "p-1", action: "Liberar bloqueio judicial encerrado", makerId: "ana",
+    amountMinorUnits: 4_200_00n, target: "acc-2281", at: NOW - 600,
+  }),
+  propose({
+    id: "p-2", action: "Ajuste manual de razão — conciliação nostro", makerId: "beatriz",
+    amountMinorUnits: 128_450_00n, target: "nostro-chas", at: NOW - 3600,
+  }),
+  propose({
+    id: "p-3", action: "Devolução MED — fraude confirmada", makerId: "ana",
+    amountMinorUnits: 18_000_00n, target: "E2E-9f2c", at: NOW - 120,
+  }),
+];
+
+const queue = document.getElementById("queue");
+const who = document.getElementById("who");
+
+who.addEventListener("change", draw);
+
+function statusClass(status) {
+  return status.toLowerCase();
+}
+
+function draw() {
+  const me = who.value;
+
+  queue.innerHTML = proposals.map((proposal) => {
+    const valid = validApprovals(proposal, NOW);
+    const required = approvalsRequired(proposal);
+    const decision = canExecute(proposal, NOW);
+    const isMine = proposal.makerId === me;
+    const alreadyApproved = proposal.approvals.some((a) => a.approverId === me);
+    const open = proposal.status === "PENDING" || proposal.status === "APPROVED";
+
+    return `
+      <div class="panel">
+        <div class="row">
+          <span class="what">${escapeHtml(proposal.action)}</span>
+          <span class="amount">${renderMoney({
+            minorUnits: proposal.amountMinorUnits, digits: 2, symbol: "R$ ",
+          })}</span>
+        </div>
+        <div class="meta">
+          proposto por ${escapeHtml(proposal.makerId)} ·
+          ${valid.length}/${required} aprovações válidas ·
+          <span class="tag ${statusClass(proposal.status)}">${proposal.status}</span>
+        </div>
+        <div class="why ${decision.ok ? "" : "blocked"}">
+          ${decision.ok
+            ? "pronto para execução"
+            : escapeHtml(decision.reason)}
+        </div>
+        <div class="actions">
+          <button data-act="approve" data-id="${proposal.id}"
+            ${!open || isMine || alreadyApproved ? "disabled" : ""}>
+            ${isMine ? "você propôs" : alreadyApproved ? "já aprovou" : "Aprovar"}
+          </button>
+          <button data-act="reject" data-id="${proposal.id}"
+            ${!open || isMine ? "disabled" : ""}>Rejeitar</button>
+          <button class="primary" data-act="execute" data-id="${proposal.id}"
+            ${decision.ok ? "" : "disabled"}>Executar</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+queue.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button === null || button.disabled) {
+    return;
+  }
+  const me = who.value;
+  const index = proposals.findIndex((p) => p.id === button.dataset.id);
+  if (index < 0) {
+    return;
+  }
+
+  const proposal = proposals[index];
+  let result;
+
+  if (button.dataset.act === "approve") {
+    result = approve(proposal, me, NOW);
+  } else if (button.dataset.act === "reject") {
+    result = reject(proposal, me);
+  } else {
+    proposals[index] = execute(proposal, NOW);
+    draw();
+    return;
+  }
+
+  if (result.ok) {
+    proposals[index] = result.proposal;
+  } else {
+    // The refusal is shown rather than swallowed: an operator who cannot act needs to know why.
+    window.alert(result.reason);
+  }
+  draw();
+});
+
+draw();
+</script>
+</body>
+</html>
