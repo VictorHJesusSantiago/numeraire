@@ -117,6 +117,35 @@ describe("the router", () => {
     assert.equal(supplied.headers?.["x-request-id"], "abc-123");
   });
 
+  it("every response carries defensive security headers", async () => {
+    const response = await new Router().handle({ method: "GET", path: "/nothing" });
+
+    assert.equal(response.headers?.["cache-control"], "no-store");
+    assert.equal(response.headers?.["x-content-type-options"], "nosniff");
+    assert.equal(response.headers?.["x-frame-options"], "DENY");
+    assert.match(response.headers?.["content-security-policy"] ?? "", /default-src 'none'/);
+    assert.equal(response.headers?.["strict-transport-security"], "max-age=31536000; includeSubDomains");
+  });
+
+  it("requires a CSRF token for cookie-authenticated state changes", async () => {
+    const router = new Router().post("/change", () => ({ status: 204 }));
+
+    const rejected = await router.handle({
+      method: "POST",
+      path: "/change",
+      headers: { cookie: "session=abc" },
+    });
+    assert.equal(rejected.status, 403);
+    assert.equal((rejected.body as { code: string }).code, "CSRF_REQUIRED");
+
+    const accepted = await router.handle({
+      method: "POST",
+      path: "/change",
+      headers: { cookie: "session=abc", "x-csrf-token": "token" },
+    });
+    assert.equal(accepted.status, 204);
+  });
+
   it("an unexpected throw becomes a 500 that leaks nothing", async () => {
     // A stack trace in a body tells an attacker the framework, the version and the file layout.
     const logged: Record<string, unknown>[] = [];

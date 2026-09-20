@@ -77,6 +77,10 @@ export class HttpError extends Error {
   static conflict(code: string, message: string): HttpError {
     return new HttpError(409, code, message);
   }
+
+  static csrfRequired(): HttpError {
+    return new HttpError(403, "CSRF_REQUIRED", "a CSRF token is required");
+  }
 }
 
 export class Router {
@@ -191,8 +195,24 @@ export class Router {
     const requestId = request.headers?.["x-request-id"] ?? this.#generateId();
     const withId = (response: HttpResponse): HttpResponse => ({
       ...response,
-      headers: { ...(response.headers ?? {}), "x-request-id": requestId },
+      headers: {
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "referrer-policy": "no-referrer",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        ...(response.headers ?? {}),
+        "x-request-id": requestId,
+      },
     });
+
+    const stateChanging = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method);
+    const hasCookie = Boolean(request.headers?.cookie);
+    const hasCsrfToken = Boolean(request.headers?.["x-csrf-token"]);
+    if (stateChanging && hasCookie && !hasCsrfToken) {
+      return withId({ status: 403, body: { code: "CSRF_REQUIRED", requestId } });
+    }
 
     const matched = this.match(request.method, request.path);
     if (matched === null) {
