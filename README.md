@@ -39,7 +39,7 @@
 
 <br/>
 
-![Files](https://img.shields.io/badge/Files-286-005CA5?style=flat-square)
+![Files](https://img.shields.io/badge/Files-297-005CA5?style=flat-square)
 ![Tests](https://img.shields.io/badge/Tests-1%2C126-10B981?style=flat-square)
 ![Java Modules](https://img.shields.io/badge/Java%20Modules-17-ED8B00?style=flat-square)
 ![Languages](https://img.shields.io/badge/Languages-Java%20%7C%20TypeScript%20%7C%20JavaScript-6A1B9A?style=flat-square)
@@ -132,8 +132,8 @@ JDK and Node, and nothing else — no network access beyond fetching the JUnit a
 browser pages open straight from the filesystem as ES modules with no build step.
 
 The codebase spans three languages with a deliberate division of labour: **Java** (17 Maven modules,
-843 tests) carries the domain logic that has to be provably correct — the ledger invariant, the
-check-digit schemes, the message codecs. **TypeScript** (`services-ts`, 235 tests) is the service
+846 tests) carries the domain logic that has to be provably correct — the ledger invariant, the
+check-digit schemes, the message codecs. **TypeScript** (`services-ts`, 239 tests) is the service
 layer that would sit behind an API gateway — a router, webhook signing, Open Finance consent, CNAB
 remittance generation. **JavaScript** (`web-js`, 48 tests) is the browser layer — internet banking
 and an operations console, written as plain ES modules with no framework and no build step. Nothing
@@ -292,7 +292,7 @@ flowchart LR
 <tr><th>Layer</th><th>Technology</th><th>Version</th><th>Purpose</th></tr>
 <tr><td rowspan="4">Java core</td><td>Java</td><td>21</td><td>Language level (<code>maven.compiler.release</code> in <code>pom.xml</code>)</td></tr>
 <tr><td>Maven</td><td>multi-module <code>pom</code></td><td>Build and dependency management across 17 modules</td></tr>
-<tr><td>JUnit Jupiter</td><td>5.12.2</td><td>Test framework for all 843 Java tests</td></tr>
+<tr><td>JUnit Jupiter</td><td>5.12.2</td><td>Test framework for all 846 Java tests</td></tr>
 <tr><td>maven-surefire-plugin</td><td>3.5.3</td><td>Test execution</td></tr>
 <tr><td rowspan="3">Service layer</td><td>TypeScript</td><td>Node ≥ 22.6</td><td>Service implementations under <code>services-ts/</code></td></tr>
 <tr><td>Node test runner</td><td><code>node --test</code></td><td>Native test execution, no Jest/Mocha</td></tr>
@@ -344,7 +344,7 @@ numeraire/
 ├── 📄 ROADMAP.md                       # what is built, what is not, and why
 ├── 📄 README.md / README_PT.md / README_ES.md
 │
-├── 📂 core-java/                       # Java 21, Maven, 843 tests
+├── 📂 core-java/                       # Java 21, Maven, 846 tests
 │   ├── 📂 numeraire-common/            # Money, currencies, documents, identifiers, calendars, day counts
 │   ├── 📂 numeraire-ledger/            # accounts, postings, entries, balances, trial balance, statements
 │   ├── 📂 numeraire-accounts/          # deposit accounts, numbering, status, holds, limits, authorisation
@@ -363,7 +363,7 @@ numeraire/
 │   ├── 📂 numeraire-regulatory/        # Basel III capital/leverage, IFRS 9, LCR, NSFR, operational risk
 │   └── 📂 numeraire-app/               # Demo.java, Main.java — the narrated CLI demonstration
 │
-├── 📂 services-ts/                     # TypeScript on Node ≥ 22.6, 235 tests, no build step
+├── 📂 services-ts/                     # TypeScript on Node ≥ 22.6, 239 tests, no build step
 │   ├── 📄 package.json                 # "test": node --test over packages/*/tests and services/*/tests
 │   ├── 📂 packages/
 │   │   ├── 📂 kernel/                  # Money as bigint minor units, currency table, wire format
@@ -1057,7 +1057,7 @@ node --test "tests/*.test.js"
 
 | Command | Location | Effect |
 |---------|----------|--------|
-| `mvn -o test` | repo root | Runs all 843 JUnit tests across 17 modules |
+| `mvn -o test` | repo root | Runs all 846 JUnit tests across 17 modules |
 | `mvn -o package -DskipTests` | repo root | Builds `numeraire-app/target/numeraire.jar` |
 | `npm test` | `services-ts/` | `node --test` over `packages/*/tests` and `services/*/tests` |
 | `npm run typecheck` | `services-ts/` | `tsc --noEmit` |
@@ -1087,12 +1087,12 @@ node --test "tests/*.test.js"
 
 ```mermaid
 flowchart LR
-    subgraph JAVA["☕ Java — JUnit 5, 843 tests"]
+    subgraph JAVA["☕ Java — JUnit 5, 846 tests"]
         J1["Unit tests\nper class"]
         J2["Property tests\nrandom-input invariants"]
         J3["Vector tests\npublished check values"]
     end
-    subgraph TS["🟦 TypeScript — node --test, 235 tests"]
+    subgraph TS["🟦 TypeScript — node --test, 239 tests"]
         T1["Unit tests\nper service"]
         T2["Wire-format tests\nkernel money/currency"]
     end
@@ -1109,7 +1109,7 @@ flowchart LR
     style JS fill:#6A1B9A,color:#fff
 ```
 
-### Test Suites by Module (Java, 843 tests total)
+### Test Suites by Module (Java, 846 tests total)
 
 | Module | Tests | Focus |
 |--------|-------|-------|
@@ -1164,13 +1164,13 @@ cd web-js && node --test "tests/*.test.js"
 
 | # | Check | Expected Result |
 |---|-------|------------------|
-| 1 | Run `mvn -o test` from repo root | All 843 tests pass, build succeeds |
+| 1 | Run `mvn -o test` from repo root | All 846 tests pass, build succeeds |
 | 2 | Run the demo jar | Narrated walkthrough ends with a zero trial balance |
 | 3 | Feed the IBAN validator the ISO 13616 registry's own examples | Each validates and its check digits recompute identically |
 | 4 | Encode a boleto due 22 Feb 2025 and one due 3 Jul 2000 | Both produce factor `1000`; only the reading-date context disambiguates them |
 | 5 | Open `index.html` in a browser with no server running | The page loads and the currency field masks input correctly |
 | 6 | Open `admin.html` and submit an approval | Maker-checker flow requires a second approver before it completes |
-| 7 | Run `npm test` in `services-ts` | All 235 tests pass |
+| 7 | Run `npm test` in `services-ts` | All 239 tests pass |
 | 8 | Run `npm test` in `web-js` | All 48 tests pass |
 
 ---
@@ -1186,8 +1186,8 @@ cd web-js && node --test "tests/*.test.js"
 
 | Metric | Value | Source |
 |--------|-------|--------|
-| Total files (Java + TS + JS + config + docs) | 286 | Repository scan |
-| Total automated tests | 1,126 | `843` Java + `235` TypeScript + `48` JavaScript |
+| Total files (Java + TS + JS + config + docs) | 297 | Repository scan |
+| Total automated tests | 1,133 | `846` Java + `239` TypeScript + `48` JavaScript |
 | Java Maven modules | 17 (18 counting `numeraire-app` as a distinct deliverable) | `pom.xml` `<modules>` |
 | Java source files (excluding tests) | ~140 | `core-java/*/src/main/java` |
 | TypeScript source files | ~24 | `services-ts/**/*.ts` (excluding tests) |
@@ -1253,11 +1253,11 @@ grep '<module>' pom.xml
 | Networking | No HTTP server bound to a port, no message broker, no live counterparty connection | ➕ Intentional |
 | Cryptography | No real key material, no HSM integration, no verified JWS/mTLS | ➕ Intentional |
 | Certification | No Open Finance Brasil conformance, Pix homologation, or card-scheme certification | ➕ Intentional |
-| File count | Repository sits at 286 files against an original brief target of 2,000+ | ⚠️ Open |
+| File count | Repository sits at 297 files against an original brief target of 2,000+ | ⚠️ Open |
 | MT translation coverage | 4 of 11 declared MT⇄ISO 20022 equivalences implemented (MT101, MT103RETN, MT104, MT192, MT196, MT295, MT900 remain) | ⚠️ Open |
 | ISO 20022 catalogue | 10 of 28 catalogued message types implemented as classes | ⚠️ Open |
 | Card network coverage | Only Mastercard and Visa private-field formats modelled | ⚠️ Open |
-| Deployment | No container, no CI pipeline definition committed in this repository | ⚠️ Open |
+| Deployment | No production deployment/container workflow; GitHub Actions CI is defined in `.github/workflows/ci.yml` | ⚠️ Open |
 | Numeraire-app tests | The CLI demo module has no dedicated JUnit test class of its own | ⚠️ Open |
 | Sanctions data | Screening logic is real; the underlying watchlist data is illustrative, not a live feed | ➕ Intentional |
 | UI framework | Browser layer intentionally has none; this is a design choice already fixed | ✅ Fixed (by design) |

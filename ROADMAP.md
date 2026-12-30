@@ -7,9 +7,9 @@ it stops. **Everything under "built" is implemented and tested. Everything under
 there at all** — not stubbed, not scaffolded, not a class with a `TODO` in it. A reader can trust
 the first list and plan against the second.
 
-## Built — 1,126 tests
+## Built — 1,133 tests
 
-### Java, eighteen Maven modules, 843 tests
+### Java, seventeen Maven modules, 846 tests
 
 | module | tests | what it does |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ the first list and plan against the second.
 | `numeraire-regulatory` | 65 | Basel III risk weights, capital and leverage ratios, the conservation buffer and its distribution quartiles, IFRS 9 expected credit loss, the liquidity coverage ratio with its asset caps and inflow cap, the net stable funding ratio with its encumbrance penalty, and operational risk capital with its marginal buckets |
 | `numeraire-app` | — | the narrated demonstration that walks a Pix from QR code to trial balance |
 
-### TypeScript, 235 tests
+### TypeScript, 239 tests
 
 | package | tests | what it does |
 | --- | --- | --- |
