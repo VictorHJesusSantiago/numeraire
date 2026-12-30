@@ -262,7 +262,7 @@ public record Camt053(
      *     balance plus the entries
      */
     public static Camt053 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("BkToCstmrStmt").orElseThrow(
                 () -> new IllegalArgumentException("not a camt.053: no BkToCstmrStmt element"));
         XmlElement header = body.child("GrpHdr").orElseThrow(

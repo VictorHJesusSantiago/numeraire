@@ -188,7 +188,7 @@ public record Camt054(
     }
 
     public static Camt054 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("BkToCstmrDbtCdtNtfctn").orElseThrow(
                 () -> new IllegalArgumentException(
                         "not a camt.054: no BkToCstmrDbtCdtNtfctn element"));

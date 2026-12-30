@@ -248,7 +248,7 @@ public record Pacs002(
     }
 
     public static Pacs002 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("FIToFIPmtStsRpt").orElseThrow(
                 () -> new IllegalArgumentException("not a pacs.002: no FIToFIPmtStsRpt element"));
 
