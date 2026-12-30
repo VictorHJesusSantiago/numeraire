@@ -203,7 +203,7 @@ public record Pacs004(
     }
 
     public static Pacs004 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("PmtRtr").orElseThrow(
                 () -> new IllegalArgumentException("not a pacs.004: no PmtRtr element"));
         XmlElement header = body.child("GrpHdr").orElseThrow(

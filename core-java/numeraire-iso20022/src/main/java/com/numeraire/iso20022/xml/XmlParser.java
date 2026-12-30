@@ -3,6 +3,7 @@ package com.numeraire.iso20022.xml;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,23 +23,46 @@ import java.util.Objects;
  */
 public final class XmlParser {
 
+    private static final int MAX_NESTING_DEPTH = 128;
+    private static final int MAX_DOCUMENT_LENGTH = 16_000_000;
+
     private final String xml;
+    private final String expectedNamespace;
     private int position;
 
-    private XmlParser(String xml) {
+    private XmlParser(String xml, String expectedNamespace) {
         this.xml = xml;
+        this.expectedNamespace = expectedNamespace;
     }
 
     /** Parses a document and returns its root element. */
     public static XmlElement parse(String xml) {
         Objects.requireNonNull(xml, "xml");
-        XmlParser parser = new XmlParser(xml);
+        requireDocumentLength(xml);
+        XmlParser parser = new XmlParser(xml, null);
         return parser.readDocument();
+    }
+
+    /** Parses a message and requires every element to belong to its expected ISO 20022 namespace. */
+    public static XmlElement parse(String xml, String expectedNamespace) {
+        Objects.requireNonNull(xml, "xml");
+        Objects.requireNonNull(expectedNamespace, "expectedNamespace");
+        requireDocumentLength(xml);
+        XmlParser parser = new XmlParser(xml, expectedNamespace);
+        return parser.readDocument();
+    }
+
+    private static void requireDocumentLength(String xml) {
+        if (xml.length() > MAX_DOCUMENT_LENGTH) {
+            throw new IllegalArgumentException(
+                    "XML document exceeds the limit of " + MAX_DOCUMENT_LENGTH + " characters");
+        }
     }
 
     private XmlElement readDocument() {
         skipProlog();
-        XmlElement root = readElement();
+        XmlElement root = readElement(
+                Map.of("xml", "http://www.w3.org/XML/1998/namespace"), 1);
         skipWhitespaceAndComments();
         if (position < xml.length()) {
             throw new IllegalArgumentException(
@@ -85,10 +109,34 @@ public final class XmlParser {
         }
     }
 
-    private XmlElement readElement() {
+    private XmlElement readElement(Map<String, String> inheritedNamespaces, int depth) {
+        if (depth > MAX_NESTING_DEPTH) {
+            throw new IllegalArgumentException(
+                    "XML nesting exceeds the limit of " + MAX_NESTING_DEPTH);
+        }
         expect('<');
-        String name = readName();
+        String qualifiedName = readQualifiedName();
+        String name = localName(qualifiedName);
         Map<String, String> attributes = readAttributes();
+
+        Map<String, String> namespaces = new HashMap<>(inheritedNamespaces);
+        attributes.forEach((attribute, value) -> {
+            if (attribute.equals("xmlns")) {
+                namespaces.put("", value);
+            } else if (attribute.startsWith("xmlns:")) {
+                String prefix = attribute.substring("xmlns:".length());
+                if (prefix.isEmpty() || prefix.equals("xmlns")) {
+                    throw new IllegalArgumentException("an invalid namespace prefix was declared");
+                }
+                namespaces.put(prefix, value);
+            }
+        });
+        requireExpectedNamespace(qualifiedName, namespaces);
+        for (String attribute : attributes.keySet()) {
+            if (!attribute.equals("xmlns") && !attribute.startsWith("xmlns:")) {
+                requireBoundPrefix(attribute, namespaces);
+            }
+        }
 
         if (xml.startsWith("/>", position)) {
             position += 2;
@@ -105,12 +153,12 @@ public final class XmlParser {
             }
             if (xml.startsWith("</", position)) {
                 position += 2;
-                String closing = readName();
+                String closing = readQualifiedName();
                 skipSpaces();
                 expect('>');
-                if (!closing.equals(name)) {
+                if (!closing.equals(qualifiedName)) {
                     throw new IllegalArgumentException(
-                            "<" + name + "> is closed by </" + closing + ">");
+                            "<" + qualifiedName + "> is closed by </" + closing + ">");
                 }
                 break;
             }
@@ -119,7 +167,7 @@ public final class XmlParser {
                 continue;
             }
             if (xml.charAt(position) == '<') {
-                children.add(readElement());
+                children.add(readElement(namespaces, depth + 1));
                 continue;
             }
             text.append(readText());
@@ -145,7 +193,7 @@ public final class XmlParser {
             if (character == '>' || character == '/') {
                 return attributes;
             }
-            String name = readName();
+            String name = readQualifiedName();
             skipSpaces();
             expect('=');
             skipSpaces();
@@ -160,17 +208,15 @@ public final class XmlParser {
             if (end < 0) {
                 throw new IllegalArgumentException("an unterminated attribute value");
             }
+            if (attributes.containsKey(name)) {
+                throw new IllegalArgumentException("duplicate XML attribute " + name);
+            }
             attributes.put(name, unescape(xml.substring(position, end)));
             position = end + 1;
-
-            // A namespace declaration is kept as an attribute; the prefix on names is dropped.
-            if (name.equals("xmlns") || name.startsWith("xmlns:")) {
-                continue;
-            }
         }
     }
 
-    private String readName() {
+    private String readQualifiedName() {
         int start = position;
         while (position < xml.length()) {
             char character = xml.charAt(position);
@@ -186,10 +232,45 @@ public final class XmlParser {
                     + start);
         }
         String name = xml.substring(start, position);
-        int colon = name.lastIndexOf(':');
-        // The prefix is dropped: one payload namespace, and the prefix the sender chose is not
-        // something every lookup should have to guess at.
-        return colon >= 0 ? name.substring(colon + 1) : name;
+        int colon = name.indexOf(':');
+        if (colon == 0 || colon == name.length() - 1 || colon != name.lastIndexOf(':')) {
+            throw new IllegalArgumentException("invalid qualified XML name " + name);
+        }
+        return name;
+    }
+
+    private static String localName(String qualifiedName) {
+        int colon = qualifiedName.indexOf(':');
+        return colon < 0 ? qualifiedName : qualifiedName.substring(colon + 1);
+    }
+
+    private void requireExpectedNamespace(
+            String qualifiedName, Map<String, String> namespaces) {
+        int colon = qualifiedName.indexOf(':');
+        String prefix = colon < 0 ? "" : qualifiedName.substring(0, colon);
+        if (prefix.equals("xmlns")) {
+            throw new IllegalArgumentException("the xmlns prefix cannot name an XML element");
+        }
+        String namespace = namespaces.get(prefix);
+        if (colon >= 0 && namespace == null) {
+            throw new IllegalArgumentException("undeclared XML namespace prefix " + prefix);
+        }
+        if (expectedNamespace != null && !expectedNamespace.equals(namespace)) {
+            throw new IllegalArgumentException(
+                    "XML element " + qualifiedName + " is outside the expected namespace");
+        }
+    }
+
+    private static void requireBoundPrefix(
+            String qualifiedName, Map<String, String> namespaces) {
+        int colon = qualifiedName.indexOf(':');
+        if (colon < 0) {
+            return;
+        }
+        String prefix = qualifiedName.substring(0, colon);
+        if (prefix.equals("xmlns") || !namespaces.containsKey(prefix)) {
+            throw new IllegalArgumentException("undeclared XML namespace prefix " + prefix);
+        }
     }
 
     private String readText() {
