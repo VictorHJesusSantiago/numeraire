@@ -51,15 +51,21 @@ export type Store = {
 /**
  * Who is calling.
  *
- * A stand-in for the identity provider, and the same one the Java side uses: the point is that the
- * caller's identity arrives out of band, not in the payload.
+ * The adapter must verify a real credential before providing this identity. A caller-controlled
+ * header is not authentication; this repository intentionally does not implement an identity
+ * provider or cryptographic credential verification.
  */
-export function authenticate(context: RequestContext): string {
-  const customerId = context.headers["x-customer-id"];
+export type AuthenticatedIdentityResolver =
+  (context: RequestContext) => string | undefined;
+
+function requireAuthenticatedCustomer(
+  context: RequestContext,
+  resolveIdentity: AuthenticatedIdentityResolver,
+): string {
+  const customerId = resolveIdentity(context);
   if (customerId === undefined || customerId.trim() === "") {
     throw HttpError.unauthorised(
-      "every request must identify its caller in the X-Customer-Id header; a request that says " +
-        "who it is in its own body can say it is anyone",
+      "a verified customer identity is required",
     );
   }
   return customerId;
@@ -109,14 +115,23 @@ export function requireOwnAccount(store: Store, customerId: string, accountId: s
   return account;
 }
 
-/** Builds the API. */
-export function createApi(store: Store): Router {
+/**
+ * Builds the API around an identity resolver supplied by a trusted adapter.
+ *
+ * The resolver must return an identity only after validating the request's credential with the
+ * deployment's identity provider. This library has no secure default and deliberately refuses to
+ * infer identity from caller-controlled headers.
+ */
+export function createApi(
+  store: Store,
+  resolveIdentity: AuthenticatedIdentityResolver,
+): Router {
   const router = new Router();
 
   router.get("/health", (): HttpResponse => ({ status: 200, body: { status: "ok" } }));
 
   router.get("/accounts", (context): HttpResponse => {
-    const customerId = authenticate(context);
+    const customerId = requireAuthenticatedCustomer(context, resolveIdentity);
     return {
       status: 200,
       body: { accounts: store.accountsOf(customerId).map(accountView) },
@@ -124,13 +139,13 @@ export function createApi(store: Store): Router {
   });
 
   router.get("/accounts/:id", (context): HttpResponse => {
-    const customerId = authenticate(context);
+    const customerId = requireAuthenticatedCustomer(context, resolveIdentity);
     const account = requireOwnAccount(store, customerId, context.params.id ?? "");
     return { status: 200, body: accountView(account) };
   });
 
   router.get("/accounts/:id/statement", (context): HttpResponse => {
-    const customerId = authenticate(context);
+    const customerId = requireAuthenticatedCustomer(context, resolveIdentity);
     const account = requireOwnAccount(store, customerId, context.params.id ?? "");
 
     const from = context.query.from;

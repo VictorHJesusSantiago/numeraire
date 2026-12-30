@@ -17,6 +17,12 @@
  * - **PKCE with S256.** `plain` is not a code challenge, it is the code.
  * - **The client authenticates with a key, not a secret.** A shared secret is a bearer credential
  *   and every party who has ever held it can be the client.
+ *
+ * Security boundary: these functions validate policy claims in already-decoded objects. They do
+ * not verify compact JWS signatures, TLS client certificates, or the directory's software-statement
+ * signature. `register` therefore accepts only a statement already authenticated by a trusted
+ * directory adapter. This module is a domain model and must not be used as a production identity
+ * boundary by itself.
  */
 
 export type Jwk = {
@@ -71,6 +77,7 @@ export const AUDIENCE = "https://auth.numeraire.example/token";
  * algorithm, the redirect URI, the scopes. Reading any of them out of the request being verified is
  * asking the attacker what they should be checked against.
  */
+/** Validates request-object claims after a separate trusted component verifies its JWS signature. */
 export function verifyRequestObject(
   request: RequestObject,
   client: RegisteredClient,
@@ -189,6 +196,7 @@ export function verifyRequestObject(
  * A shared secret is a bearer credential: every party who has ever held it can be the client,
  * including a support engineer with an old ticket attached. FAPI permits only key-based methods.
  */
+/** Checks the registered method; it does not verify a private-key JWT or a TLS certificate. */
 export function verifyClientAuthentication(
   method: string,
   client: RegisteredClient,
@@ -245,6 +253,10 @@ export class RegistrationError extends Error {
  *
  * The redirect URIs come from the statement rather than from the request, for the same reason: they
  * are the field an attacker most wants to control.
+ */
+/**
+ * Applies registration policy to a software statement already authenticated by the directory.
+ * This function compares the issuer claim but does not validate the statement's signature.
  */
 export function register(
   statement: SoftwareStatement,

@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 
 import { HttpError, Router } from "../../../packages/http/src/router.ts";
 import {
-  authenticate,
   availableBalance,
   createApi,
   requireOwnAccount,
@@ -51,7 +50,7 @@ const store: Store = {
   movements: () => MOVEMENTS,
 };
 
-const api = createApi(store);
+const api = createApi(store, (context) => context.headers["x-test-principal"]);
 
 async function call(
   method: string,
@@ -62,7 +61,7 @@ async function call(
     method,
     path,
     query: options.query,
-    headers: options.customer === undefined ? {} : { "x-customer-id": options.customer },
+     headers: options.customer === undefined ? {} : { "x-test-principal": options.customer },
   });
 }
 
@@ -87,6 +86,10 @@ describe("the router", () => {
 
     assert.equal(router.match("GET", "/accounts/../admin"), null);
     assert.equal(router.match("GET", "/accounts/.."), null);
+    assert.equal(router.match("GET", "/accounts/%2e%2e"), null);
+    assert.equal(router.match("GET", "/accounts/%2fadmin"), null);
+    assert.equal(router.match("GET", "/accounts/%5cadmin"), null);
+    assert.equal(router.match("GET", "/accounts/%"), null);
     assert.notEqual(router.match("GET", "/accounts/acc-1"), null);
   });
 
@@ -117,6 +120,18 @@ describe("the router", () => {
     assert.equal(supplied.headers?.["x-request-id"], "abc-123");
   });
 
+  it("does not echo a malformed or oversized request identifier", async () => {
+    const router = new Router().get("/x", () => ({ status: 200 }));
+    for (const id of ["bad\r\ninjected: yes", "x".repeat(129)]) {
+      const response = await router.handle({
+        method: "GET",
+        path: "/x",
+        headers: { "x-request-id": id },
+      });
+      assert.match(response.headers?.["x-request-id"] ?? "", /^req_/);
+    }
+  });
+
   it("every response carries defensive security headers", async () => {
     const response = await new Router().handle({ method: "GET", path: "/nothing" });
 
@@ -127,7 +142,7 @@ describe("the router", () => {
     assert.equal(response.headers?.["strict-transport-security"], "max-age=31536000; includeSubDomains");
   });
 
-  it("requires a CSRF token for cookie-authenticated state changes", async () => {
+  it("requires a validated CSRF token for cookie-authenticated state changes", async () => {
     const router = new Router().post("/change", () => ({ status: 204 }));
 
     const rejected = await router.handle({
@@ -138,11 +153,19 @@ describe("the router", () => {
     assert.equal(rejected.status, 403);
     assert.equal((rejected.body as { code: string }).code, "CSRF_REQUIRED");
 
+    const forged = await router.handle({
+      method: "POST",
+      path: "/change",
+      headers: { cookie: "session=abc", "x-csrf-token": "guess" },
+    });
+    assert.equal(forged.status, 403);
+
     const accepted = await router.handle({
       method: "POST",
       path: "/change",
-      headers: { cookie: "session=abc", "x-csrf-token": "token" },
-    });
+      headers: { cookie: "session=abc", "x-csrf-token": "valid-for-session" },
+    }, () => {}, (token, headers) =>
+      token === "valid-for-session" && headers.cookie === "session=abc");
     assert.equal(accepted.status, 204);
   });
 
@@ -175,9 +198,18 @@ describe("the router", () => {
 });
 
 describe("the API", () => {
-  it("refuses a request that does not say who it is", async () => {
-    // A request that says who it is in its own payload can say it is anyone.
+  it("refuses a request without an identity from a trusted resolver", async () => {
     const response = await call("GET", "/accounts");
+    assert.equal(response.status, 401);
+  });
+
+  it("does not treat a caller-supplied customer header as authentication", async () => {
+    const noIdentity = createApi(store, () => undefined);
+    const response = await noIdentity.handle({
+      method: "GET",
+      path: "/accounts",
+      headers: { "x-customer-id": "cus-hans" },
+    });
     assert.equal(response.status, 401);
   });
 
@@ -271,20 +303,10 @@ describe("the API", () => {
     assert.equal(response.status, 200);
   });
 
-  it("authenticate refuses a blank header as well as a missing one", () => {
-    assert.throws(
-      () =>
-        authenticate({
-          method: "GET",
-          path: "/x",
-          params: {},
-          query: {},
-          headers: { "x-customer-id": "   " },
-          body: undefined,
-          requestId: "r",
-        }),
-      HttpError,
-    );
+  it("a trusted resolver cannot return a blank identity", async () => {
+    const blankIdentity = createApi(store, () => "   ");
+    const response = await blankIdentity.handle({ method: "GET", path: "/accounts" });
+    assert.equal(response.status, 401);
   });
 
   it("ownership is checked on the account, not assumed from the path", () => {

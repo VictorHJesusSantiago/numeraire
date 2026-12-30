@@ -37,6 +37,10 @@ export type HttpResponse = {
 };
 
 export type Handler = (context: RequestContext) => HttpResponse | Promise<HttpResponse>;
+export type CsrfTokenValidator = (
+  token: string,
+  headers: Readonly<Record<string, string>>,
+) => boolean;
 
 type Route = {
   readonly method: string;
@@ -136,12 +140,26 @@ export class Router {
         const actual = segments[i] ?? "";
 
         if (pattern.startsWith(":")) {
-          // A segment that is a traversal token is never a valid parameter value.
-          if (actual === "." || actual === "..") {
+          let decoded: string;
+          try {
+            decoded = decodeURIComponent(actual);
+          } catch {
+            // A malformed escape is not a usable path parameter.
             matched = false;
             break;
           }
-          params[pattern.slice(1)] = decodeURIComponent(actual);
+          // Reject traversal and separators after decoding as well: `%2e%2e`, `%2f` and `%5c`
+          // must not turn one encoded segment into a path when a handler uses the value downstream.
+          if (
+            decoded === "." ||
+            decoded === ".." ||
+            decoded.includes("/") ||
+            decoded.includes("\\")
+          ) {
+            matched = false;
+            break;
+          }
+          params[pattern.slice(1)] = decoded;
           continue;
         }
         if (pattern !== actual) {
@@ -191,8 +209,17 @@ export class Router {
       body?: unknown;
     },
     log: (entry: Record<string, unknown>) => void = () => {},
+    validateCsrfToken?: CsrfTokenValidator,
   ): Promise<HttpResponse> {
-    const requestId = request.headers?.["x-request-id"] ?? this.#generateId();
+    const suppliedRequestId = request.headers?.["x-request-id"];
+    // Request IDs are echoed in a response header and handed to logs. Restrict size and characters
+    // so an untrusted caller cannot inject control characters or oversized log entries.
+    const requestId =
+      suppliedRequestId !== undefined &&
+      suppliedRequestId.length <= 128 &&
+      /^[A-Za-z0-9._:-]+$/.test(suppliedRequestId)
+        ? suppliedRequestId
+        : this.#generateId();
     const withId = (response: HttpResponse): HttpResponse => ({
       ...response,
       headers: {
@@ -209,8 +236,11 @@ export class Router {
 
     const stateChanging = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method);
     const hasCookie = Boolean(request.headers?.cookie);
-    const hasCsrfToken = Boolean(request.headers?.["x-csrf-token"]);
-    if (stateChanging && hasCookie && !hasCsrfToken) {
+    const csrfToken = request.headers?.["x-csrf-token"];
+    const validCsrfToken =
+      csrfToken !== undefined &&
+      validateCsrfToken?.(csrfToken, request.headers ?? {}) === true;
+    if (stateChanging && hasCookie && !validCsrfToken) {
       return withId({ status: 403, body: { code: "CSRF_REQUIRED", requestId } });
     }
 
