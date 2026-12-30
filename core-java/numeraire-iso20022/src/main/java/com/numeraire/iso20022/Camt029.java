@@ -303,7 +303,7 @@ public record Camt029(
     }
 
     public static Camt029 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("RsltnOfInvstgtn").orElseThrow(
                 () -> new IllegalArgumentException("not a camt.029: no RsltnOfInvstgtn element"));
         XmlElement assignment = body.child("Assgnmt").orElseThrow(

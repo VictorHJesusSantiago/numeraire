@@ -239,7 +239,7 @@ public record Pacs008(
     // ------------------------------------------------------------------ parsing
 
     public static Pacs008 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("FIToFICstmrCdtTrf").orElseThrow(
                 () -> new IllegalArgumentException(
                         "not a pacs.008: no FIToFICstmrCdtTrf element"));

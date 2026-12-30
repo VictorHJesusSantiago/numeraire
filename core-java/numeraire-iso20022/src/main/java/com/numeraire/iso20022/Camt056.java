@@ -269,7 +269,7 @@ public record Camt056(
     }
 
     public static Camt056 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("FIToFIPmtCxlReq").orElseThrow(
                 () -> new IllegalArgumentException("not a camt.056: no FIToFIPmtCxlReq element"));
         XmlElement assignment = body.child("Assgnmt").orElseThrow(
