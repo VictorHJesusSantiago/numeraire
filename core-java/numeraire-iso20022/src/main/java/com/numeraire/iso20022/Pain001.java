@@ -286,7 +286,7 @@ public record Pain001(
     }
 
     public static Pain001 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("CstmrCdtTrfInitn").orElseThrow(
                 () -> new IllegalArgumentException("not a pain.001: no CstmrCdtTrfInitn element"));
         XmlElement header = body.child("GrpHdr").orElseThrow(

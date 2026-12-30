@@ -271,7 +271,7 @@ public record Pacs009(
     }
 
     public static Pacs009 parse(String xml) {
-        XmlElement document = XmlParser.parse(xml);
+        XmlElement document = XmlParser.parse(xml, NAMESPACE);
         XmlElement body = document.child("FICdtTrf").orElseThrow(
                 () -> new IllegalArgumentException("not a pacs.009: no FICdtTrf element"));
         XmlElement header = body.child("GrpHdr").orElseThrow(

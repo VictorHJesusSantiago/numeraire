@@ -75,7 +75,7 @@ class Iso20022Test {
         void dropsPrefixes() {
             XmlElement parsed = XmlParser.parse(
                     "<ns:Document xmlns:ns=\"urn:x\"><ns:GrpHdr><ns:MsgId>M1</ns:MsgId>"
-                            + "</ns:GrpHdr></ns:Document>");
+                            + "</ns:GrpHdr></ns:Document>", "urn:x");
 
             assertEquals("Document", parsed.name());
             assertEquals("M1", parsed.requireTextAt("GrpHdr", "MsgId"));
@@ -91,6 +91,26 @@ class Iso20022Test {
             assertEquals("10.00", parsed.requireTextAt("Amt"));
             assertEquals("USD", parsed.path("Amt").orElseThrow().attribute("Ccy").orElseThrow());
             assertTrue(parsed.child("Empty").isPresent());
+        }
+
+        @Test
+        @DisplayName("duplicate attributes are refused instead of silently overwriting")
+        void refusesDuplicateAttributes() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> XmlParser.parse("<Doc><Amt Ccy=\"USD\" Ccy=\"BRL\">10</Amt></Doc>"));
+        }
+
+        @Test
+        @DisplayName("undeclared namespace prefixes and excessive nesting are refused")
+        void boundsStructure() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> XmlParser.parse("<ns:Document><ns:Body/></ns:Document>"));
+            assertThrows(IllegalArgumentException.class,
+                    () -> XmlParser.parse(
+                            "<ns:Doc xmlns:ns=\"urn:x\" xmlns:other=\"urn:x\"></other:Doc>",
+                            "urn:x"));
+            String nested = "<A>".repeat(129) + "x" + "</A>".repeat(129);
+            assertThrows(IllegalArgumentException.class, () -> XmlParser.parse(nested));
         }
 
         @Test
@@ -131,6 +151,13 @@ class Iso20022Test {
             assertEquals(original.creditorAccount(), parsed.creditorAccount());
             assertEquals(original.chargeBearer(), parsed.chargeBearer());
             assertEquals(original.remittanceInformation(), parsed.remittanceInformation());
+        }
+
+        @Test
+        @DisplayName("a payment message with another namespace is refused")
+        void refusesWrongNamespace() {
+            String forged = sample().render().replace(Pacs008.NAMESPACE, "urn:attacker:payload");
+            assertThrows(IllegalArgumentException.class, () -> Pacs008.parse(forged));
         }
 
         @Test
